@@ -44,26 +44,39 @@ class RecorderService : Service() {
     }
 
     private fun start(key: Int) {
+        var r: MediaRecorder? = null
         try {
+            if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED)
+                throw SecurityException("microphone permission not granted")
+            // Foreground FIRST, microphone second: on Android 14+ a
+            // microphone FGS must be promoted while the app is visible,
+            // and the mic may only be opened after that.
+            startedAt = System.currentTimeMillis()
+            val n = ongoingNotification()
+            if (Build.VERSION.SDK_INT >= 29)
+                startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            else startForeground(1, n)
             val file = File(cacheDir, Names.fileName())
-            @Suppress("DEPRECATION") val r = MediaRecorder()
+            @Suppress("DEPRECATION") r = MediaRecorder()
             r.setAudioSource(MediaRecorder.AudioSource.MIC)
             r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
             r.setAudioEncodingBitRate(128000); r.setAudioSamplingRate(44100)
             r.setOutputFile(file.absolutePath); r.prepare(); r.start()
             recorder = r; tempFile = file; recording = true; startKey = key
-            startedAt = System.currentTimeMillis()
-            val n = ongoingNotification()
-            if (Build.VERSION.SDK_INT >= 29)
-                startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-            else startForeground(1, n)
             edge.show(); handler.post(ticker); buzz(60)
             notifyEvent(2, Texts.t(this, "ضبط شروع شد", "Recording started"),
                 Texts.t(this, "برای قطع، دکمه صدا را نگه دار", "Hold the volume key to stop"))
+            android.util.Log.i("VoiceRecorder", "recording started key=$key")
         } catch (e: Exception) {
-            recording = false
-            notifyEvent(3, Texts.t(this, "ضبط شروع نشد", "Recording failed"), e.message ?: "")
+            android.util.Log.e("VoiceRecorder", "start failed", e)
+            recording = false; startedAt = 0L
+            try { r?.release() } catch (ignored: Exception) { }
+            recorder = null
+            try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (ignored: Exception) { }
+            notifyEvent(3, Texts.t(this, "ضبط شروع نشد", "Recording failed"),
+                e.javaClass.simpleName + ": " + (e.message ?: ""))
             stopSelf()
         }
         listener?.invoke()
