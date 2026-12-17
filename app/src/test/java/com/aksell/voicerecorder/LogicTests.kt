@@ -22,6 +22,26 @@ class LogicTests {
         assertFalse(KeyLogic.isLongPress(1000, 1500))
         assertTrue(KeyLogic.isLongPress(1000, 1600))
     }
+    @Test fun trackerShortPressIsVolume() {
+        val t = KeyPressTracker()
+        assertTrue(t.onDown(1, 0))
+        assertTrue(t.onUp(1))
+        assertEquals(0, t.onTimer())
+    }
+    @Test fun trackerLongPressFiresOnce() {
+        val t = KeyPressTracker()
+        assertTrue(t.onDown(-1, 0))
+        assertFalse(t.onDown(-1, 3)) // key repeats do not reschedule
+        assertEquals(-1, t.onTimer())
+        assertEquals(0, t.onTimer()) // fires only once
+        assertFalse(t.onUp(-1)) // release after long press is not volume
+    }
+    @Test fun trackerWrongKeyReleaseIgnored() {
+        val t = KeyPressTracker()
+        assertTrue(t.onDown(1, 0))
+        assertFalse(t.onUp(-1))
+        assertEquals(1, t.onTimer())
+    }
     @Test fun fileNameShape() {
         val cal = Calendar.getInstance().apply { set(2026, 11, 17, 15, 48, 10) }
         assertEquals("voice-20261217-154810.m4a", Names.fileName(cal.time))
