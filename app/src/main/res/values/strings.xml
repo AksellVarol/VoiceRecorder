@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ضبط صدا</string>
+    <string name="accessibility_label">ضبط صدا با دکمه صدا</string>
+    <string name="accessibility_description">فقط نگه داشتن دکمه صدا را می‌گیرد تا ضبط شروع یا قطع شود. محتوای صفحه را نمی‌خواند.</string>
+</resources>
