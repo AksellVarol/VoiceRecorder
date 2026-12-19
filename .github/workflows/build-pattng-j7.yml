@@ -1,0 +1,47 @@
+name: Build PattNG J7
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download patched source
+        run: |
+          curl -sL -o source.zip https://github.com/AksellVarol/VoiceRecorder/raw/main/PattNG-J7-source.zip
+          unzip -q source.zip
+          ls PattNG-2.4.6-P83/V2rayNG
+      - name: Stage native libs armeabi-v7a
+        run: |
+          mkdir -p PattNG-2.4.6-P83/V2rayNG/app/libs/armeabi-v7a
+          curl -sL -o pattng.apk https://github.com/patterniha/PattNG/releases/download/2.4.6-P83/PattNG_2.4.6-P83_armeabi-v7a.apk
+          unzip -q -o pattng.apk 'lib/armeabi-v7a/libaether.so' 'lib/armeabi-v7a/libhev-socks5-tunnel.so' 'lib/armeabi-v7a/libhevsockstun.so' 'lib/armeabi-v7a/liblyrebird.so' 'lib/armeabi-v7a/libpsiphon-tunnel-core.so' -d apklibs
+          cp apklibs/lib/armeabi-v7a/*.so PattNG-2.4.6-P83/V2rayNG/app/libs/armeabi-v7a/
+          curl -sL -o PattNG-2.4.6-P83/V2rayNG/app/libs/libv2ray.aar https://github.com/patterniha/AndroidLibXrayLite/releases/download/v26.12.15/libv2ray.aar
+          ls -lh PattNG-2.4.6-P83/V2rayNG/app/libs PattNG-2.4.6-P83/V2rayNG/app/libs/armeabi-v7a
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-37.1 build-tools;37.0.0 platform-tools'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build debug APK minSdk24 armeabi-v7a
+        run: |
+          cd PattNG-2.4.6-P83/V2rayNG
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          chmod +x gradlew
+          ./gradlew :app:assemblePlaystoreDebug -PABI_FILTERS=armeabi-v7a --console=plain
+      - name: Verify APK
+        run: |
+          APK=$(find PattNG-2.4.6-P83/V2rayNG/app/build/outputs/apk -name '*.apk' | head -1)
+          echo "APK=$APK"
+          $ANDROID_HOME/build-tools/37.0.0/aapt2 dump badging "$APK" | head -8
+          unzip -l "$APK" | grep 'lib/'
+          cp "$APK" PattNG-J7-armeabi-v7a.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PattNG-J7-armeabi-v7a
+          path: PattNG-J7-armeabi-v7a.apk
